@@ -17,6 +17,7 @@ import {
   updateContentAction,
 } from "@/app/(dashboard)/dashboard/content/actions";
 
+import WritingComposer from "@/components/dashboard/WritingComposer";
 import SpecializedContentFields from "@/components/dashboard/SpecializedContentFields";
 
 import {
@@ -176,6 +177,10 @@ export default function ContentEditorForm({
 
   const [title, setTitle] = useState(initialEntry?.title ?? "");
 
+  const [summary, setSummary] = useState(initialEntry?.summary ?? "");
+  const [publicPath, setPublicPath] = useState(initialEntry?.publicPath ?? "");
+  const [featured, setFeatured] = useState(initialEntry?.featured ?? false);
+
   const [slug, setSlug] = useState(initialEntry?.slug ?? "");
 
   const [slugWasEdited, setSlugWasEdited] = useState(
@@ -291,6 +296,51 @@ export default function ContentEditorForm({
         value={JSON.stringify(structuredData)}
       />
 
+      {contentType === "WRITING" ? (
+        <WritingComposer
+          title={title}
+          summary={summary}
+          eyebrow={eyebrow}
+          description={description}
+          tags={tags}
+          details={detailsByType.WRITING}
+          sections={sections}
+          onTitleChange={handleTitleChange}
+          onSummaryChange={setSummary}
+          onDescriptionChange={setDescription}
+          onSectionChange={updateSection}
+          onAddSection={() => setSections((current) => [...current, createSection()])}
+          onRemoveSection={removeSection}
+          onMoveSection={(id, direction) => setSections((current) => {
+            const index = current.findIndex((section) => section.id === id);
+            const target = index + direction;
+            if (index < 0 || target < 0 || target >= current.length) return current;
+            const next = [...current];
+            [next[index], next[target]] = [next[target], next[index]];
+            return next;
+          })}
+          settings={
+            <>
+              <div className="content-editor__two-column">
+                <label><span>Content type</span>
+                  <select name="type" value={contentType} required onChange={(event) => setContentType(event.target.value as ContentType)}>
+                    {contentTypes.map((type) => <option key={type} value={type}>{type.toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase())}</option>)}
+                  </select>
+                </label>
+                <label><span>Slug</span>
+                  <input name="slug" value={slug} required onChange={(event) => { setSlugWasEdited(true); setSlug(slugify(event.target.value)); }} />
+                </label>
+              </div>
+              <label><span>Public path</span><input name="publicPath" value={publicPath} onChange={(event) => setPublicPath(event.target.value)} placeholder="/writing/example" /></label>
+              <label className="content-editor__checkbox"><input type="checkbox" name="featured" checked={featured} onChange={(event) => setFeatured(event.target.checked)} /><span>Feature this entry</span></label>
+              <label><span>Eyebrow</span><input value={eyebrow} onChange={(event) => setEyebrow(event.target.value)} /></label>
+              <label><span>Topics (comma-separated)</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label>
+              <SpecializedContentFields type="WRITING" slug={slug} value={detailsByType.WRITING} onChange={(nextDetails) => setDetailsByType((current) => ({ ...current, WRITING: nextDetails }))} />
+            </>
+          }
+        />
+      ) : (
+        <>
       <section className="content-editor__panel">
         <PanelHeading number="01" eyebrow="Identity" title="Content metadata" />
 
@@ -351,7 +401,8 @@ export default function ContentEditorForm({
           <textarea
             name="summary"
             rows={4}
-            defaultValue={initialEntry?.summary ?? ""}
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
             placeholder="A concise description used in cards, search, metadata, and previews."
           />
         </label>
@@ -362,7 +413,8 @@ export default function ContentEditorForm({
 
             <input
               name="publicPath"
-              defaultValue={initialEntry?.publicPath ?? ""}
+              value={publicPath}
+              onChange={(event) => setPublicPath(event.target.value)}
               placeholder="/writing/example"
             />
           </label>
@@ -371,7 +423,8 @@ export default function ContentEditorForm({
             <input
               type="checkbox"
               name="featured"
-              defaultChecked={initialEntry?.featured ?? false}
+              checked={featured}
+              onChange={(event) => setFeatured(event.target.checked)}
             />
 
             <span>Feature this entry in prominent areas</span>
@@ -523,6 +576,9 @@ export default function ContentEditorForm({
           ))}
         </div>
       </section>
+
+        </>
+      )}
 
       {state.status !== "idle" && (
         <div
