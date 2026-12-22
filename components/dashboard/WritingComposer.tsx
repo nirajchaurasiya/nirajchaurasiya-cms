@@ -5,6 +5,7 @@ import WritingBlocksView from "./WritingBlocksView";
 import styles from "./WritingComposer.module.css";
 
 type Props = {
+  mode?: "essay" | "book"; bookFields?: ReactNode; bookDescription?: string;
   title: string; summary: string; eyebrow: string; tags: string;
   details: Record<string, unknown>; blocks: WritingBlock[]; settings: ReactNode;
   onTitleChange: (value: string) => void; onSummaryChange: (value: string) => void;
@@ -14,6 +15,17 @@ const names:Record<BlockKind,string>={paragraph:"Paragraph",heading:"Heading",qu
 const symbols:Record<BlockKind,string>={paragraph:"¶",heading:"H",quote:"❝",list:"≡",image:"▧",link:"↗"};
 
 export default function WritingComposer(p: Props) {
+  const isBook=p.mode==="book";
+  const detail=(key:string)=>typeof p.details[key]==="string"?String(p.details[key]):"";
+  const author=detail("author")||"Author unavailable";
+  const status=detail("status")||"In conversation";
+  const cover=writingBlockUrl(detail("coverUrl"),true);
+  const bookQuestion=detail("centralQuestion")||p.summary;
+  const whyEntered=detail("whyEntered")||p.bookDescription||p.summary;
+  const currentReflection=detail("currentReflection")||p.bookDescription||p.summary;
+  const openQuestions=Array.isArray(p.details.openQuestions)?p.details.openQuestions.filter((q):q is string=>typeof q==="string"):[];
+  const reflections=Array.isArray(p.details.reflections)?p.details.reflections.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&!Array.isArray(r)):[];
+  const threads=Array.isArray(p.details.threads)?p.details.threads.filter((q):q is string=>typeof q==="string"):[];
   const [preview,setPreview]=useState(false);
   const [focus,setFocus]=useState(false);
   const [insertAfter,setInsertAfter]=useState<string|null>(null);
@@ -55,9 +67,11 @@ export default function WritingComposer(p: Props) {
         <button type="button" className={styles.focus} aria-pressed={focus} onClick={()=>setFocus(!focus)}>{focus?"Show menu":"Hide menu"}</button>
       </header>
       <div className={styles.paper} hidden={preview}>
-        <textarea className={styles.title} name="title" rows={1} value={p.title} required maxLength={240} aria-label="Essay title" placeholder="Title" onChange={e=>p.onTitleChange(e.target.value.replace(/\r?\n/g," "))}/>
-        <textarea className={styles.subtitle} name="summary" value={p.summary} maxLength={1200} rows={2} aria-label="Essay summary" placeholder="Subtitle or short summary…" onChange={e=>p.onSummaryChange(e.target.value)}/>
-        <div className={styles.byline}><span>NC</span><div><strong>Niraj Kumar Chaurasiya</strong><small>Working draft · {readingTime}</small></div></div>
+        <textarea className={styles.title} name="title" rows={1} value={p.title} required maxLength={240} aria-label={isBook?"Book title":"Essay title"} placeholder="Title" onChange={e=>p.onTitleChange(e.target.value.replace(/\r?\n/g," "))}/>
+        <textarea className={styles.subtitle} name="summary" value={p.summary} maxLength={1200} rows={2} aria-label={isBook?"Book summary":"Essay summary"} placeholder="Subtitle or short summary…" onChange={e=>p.onSummaryChange(e.target.value)}/>
+        <div className={styles.byline}><span>NC</span><div><strong>{isBook?author:"Niraj Kumar Chaurasiya"}</strong><small>Working draft · {isBook?status:readingTime}</small></div></div>
+        {isBook&&<details className={styles.bookDetails} open><summary>Book details & reading log</summary><div>{p.bookFields}</div></details>}
+        {isBook&&<h2 className={styles.notesLabel}>Reading notes</h2>}
         <p className={styles.hint}>Use + between blocks to add a paragraph, heading, quote, list, image or link. Move any block using ↑ and ↓.</p>
         {insertMenu("start","Add block at beginning")}
         {p.blocks.map((b,index)=>{
@@ -84,15 +98,26 @@ export default function WritingComposer(p: Props) {
         })}
         {!p.blocks.length&&<p className={styles.hint}>Add your first block above.</p>}
       </div>
-      {preview&&<article className={`${styles.paper} ${styles.preview}`} aria-label="Unsaved essay preview">
-        <div className={styles.kicker}>{p.eyebrow||category}</div><h1>{p.title||"Untitled essay"}</h1>{p.summary&&<p className={styles.previewSummary}>{p.summary}</p>}
-        <div className={styles.byline}><span>NC</span><div><strong>Niraj Kumar Chaurasiya</strong><small>Draft preview · {readingTime} · {category}</small></div></div>
+      {preview&&<article className={`${styles.paper} ${styles.preview}`} aria-label={isBook?"Unsaved book preview":"Unsaved essay preview"}>
+        <div className={styles.kicker}>{p.eyebrow||(isBook?"Conversation Across Times":category)}</div><h1>{p.title||(isBook?"Untitled book":"Untitled essay")}</h1>{p.summary&&<p className={styles.previewSummary}>{p.summary}</p>}
+        <div className={styles.byline}><span>NC</span><div><strong>{isBook?author:"Niraj Kumar Chaurasiya"}</strong><small>Draft preview · {isBook?[status,detail("startedAt")&&`Started ${detail("startedAt")}`,detail("completedAt")&&`Completed ${detail("completedAt")}`].filter(Boolean).join(" · "):`${readingTime} · ${category}`}</small></div></div>
+        {isBook&&<>
+          {cover&&<figure className={styles.previewCover}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={cover} alt={`Cover of ${p.title}`} referrerPolicy="no-referrer"/></figure>}
+          {bookQuestion&&<blockquote><small>Central question</small>{bookQuestion}</blockquote>}
+          {whyEntered&&<section><h2>Entering the conversation</h2><p>{whyEntered}</p></section>}
+          {currentReflection&&<blockquote><small>Current reflection</small>{currentReflection}</blockquote>}
+        </>}
         <WritingBlocksView blocks={p.blocks}/>
+        {isBook&&<>
+          {openQuestions.length>0&&<section><h2>Questions still open</h2><ol>{openQuestions.map((q,i)=><li key={i}>{q}</li>)}</ol></section>}
+          {reflections.length>0&&<section><h2>Reflection log</h2>{reflections.map((r,i)=><section key={String(r.id??i)}><small>{String(r.date??"")}</small><h3>{String(r.title??"")}</h3><p>{String(r.body??"")}</p></section>)}</section>}
+          {threads.length>0&&<section><h2>Reading threads</h2><div className={styles.topicList}>{threads.map((t,i)=><span key={i}>{t}</span>)}</div></section>}
+        </>}
         {p.tags.trim()&&<div className={styles.topicList}>{p.tags.split(",").map((tag,i)=>tag.trim()&&<span key={i}>{tag.trim()}</span>)}</div>}
-        {(originalDate||originalUrl)&&<aside className={styles.original}><strong>Original publication</strong>{originalDate&&<span>Originally published {originalDate}.</span>}{originalUrl&&<a href={originalUrl} target="_blank" rel="noreferrer">Open original ↗</a>}</aside>}
+        {!isBook&&(originalDate||originalUrl)&&<aside className={styles.original}><strong>Original publication</strong>{originalDate&&<span>Originally published {originalDate}.</span>}{originalUrl&&<a href={originalUrl} target="_blank" rel="noreferrer">Open original ↗</a>}</aside>}
         <small className={styles.previewNote}>Local preview of the current working text. Nothing has been published.</small>
       </article>}
-      <details className={styles.settings}><summary>Article settings · URL, category, metadata, original publication</summary><div>{p.settings}</div></details>
+      <details className={styles.settings}><summary>{isBook?"Book settings · URL, topics, metadata":"Article settings · URL, category, metadata, original publication"}</summary><div>{p.settings}</div></details>
     </section>
   );
 }
