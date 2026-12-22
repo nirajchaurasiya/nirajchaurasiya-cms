@@ -815,6 +815,15 @@ export default function SpecializedContentFields({
         onChange={(nextValue) => setField("navigationLabel", nextValue)}
       />
 
+      {type === "PAGE" && slug === "now" && (
+        <TextField
+          label="Last updated"
+          type="date"
+          value={readString(value, "lastUpdated")}
+          onChange={(nextValue) => setField("lastUpdated", nextValue)}
+        />
+      )}
+
       <TextAreaField
         label="Page purpose"
         value={readString(value, "purpose")}
