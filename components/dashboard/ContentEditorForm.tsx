@@ -17,6 +17,8 @@ import {
   updateContentAction,
 } from "@/app/(dashboard)/dashboard/content/actions";
 
+import WritingComposer from "@/components/dashboard/WritingComposer";
+import { legacyToWritingBlocks, readWritingBlocks, writingBlocksToLegacy, type WritingBlock } from "@/components/dashboard/writingBlocks";
 import SpecializedContentFields from "@/components/dashboard/SpecializedContentFields";
 
 import {
@@ -176,6 +178,10 @@ export default function ContentEditorForm({
 
   const [title, setTitle] = useState(initialEntry?.title ?? "");
 
+  const [summary, setSummary] = useState(initialEntry?.summary ?? "");
+  const [publicPath, setPublicPath] = useState(initialEntry?.publicPath ?? "");
+  const [featured, setFeatured] = useState(initialEntry?.featured ?? false);
+
   const [slug, setSlug] = useState(initialEntry?.slug ?? "");
 
   const [slugWasEdited, setSlugWasEdited] = useState(
@@ -194,6 +200,12 @@ export default function ContentEditorForm({
     createDetailsMap(initialEntry?.type ?? "WRITING", initialDocument.details),
   );
 
+  const [editedWritingBlocks, setEditedWritingBlocks] = useState<WritingBlock[] | null>(null);
+  const writingBlocks = useMemo(() => editedWritingBlocks ?? readWritingBlocks(detailsByType.WRITING.writingBlocks) ??
+    legacyToWritingBlocks(description, typeof detailsByType.WRITING.centralQuestion === "string" ? detailsByType.WRITING.centralQuestion : "", sections.map(section => ({
+      ...section, points: section.points.split("\n").map(point => point.trim()).filter(Boolean),
+    }))), [editedWritingBlocks, detailsByType.WRITING, description, sections]);
+
   const selectedAction =
     mode === "create" ? createContentAction : updateContentAction;
 
@@ -208,33 +220,23 @@ export default function ContentEditorForm({
     }
   }, [mode, router, state]);
 
-  const structuredData = useMemo(
-    () => ({
-      hero: {
-        eyebrow: eyebrow.trim(),
-        description: description.trim(),
-      },
-
-      details: detailsByType[contentType],
-
-      sections: sections.map((section) => ({
-        id: section.id,
-        heading: section.heading.trim(),
-        body: section.body.trim(),
-
-        points: section.points
-          .split("\n")
-          .map((point) => point.trim())
-          .filter(Boolean),
+  const structuredData = useMemo(() => {
+    // An unedited legacy essay saves exactly as before. Only an explicit
+    // block edit opts into the ordered Writing document representation.
+    const blockProjection = contentType === "WRITING" && editedWritingBlocks !== null
+      ? writingBlocksToLegacy(editedWritingBlocks) : null;
+    return {
+      hero: { eyebrow: eyebrow.trim(), description: blockProjection ? blockProjection.opening : description.trim() },
+      details: blockProjection
+        ? { ...detailsByType.WRITING, centralQuestion: blockProjection.centralQuestion, writingBlocks: editedWritingBlocks }
+        : detailsByType[contentType],
+      sections: blockProjection ? blockProjection.sections : sections.map(section => ({
+        id: section.id, heading: section.heading.trim(), body: section.body.trim(),
+        points: section.points.split("\n").map(point => point.trim()).filter(Boolean),
       })),
-
-      tags: tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    }),
-    [contentType, description, detailsByType, eyebrow, sections, tags],
-  );
+      tags: tags.split(",").map(tag => tag.trim()).filter(Boolean),
+    };
+  }, [contentType, description, detailsByType, eyebrow, sections, tags, editedWritingBlocks]);
 
   function handleTitleChange(value: string) {
     setTitle(value);
@@ -291,6 +293,39 @@ export default function ContentEditorForm({
         value={JSON.stringify(structuredData)}
       />
 
+      {contentType === "WRITING" ? (
+        <WritingComposer
+          title={title}
+          summary={summary}
+          eyebrow={eyebrow}
+          tags={tags}
+          details={detailsByType.WRITING}
+          blocks={writingBlocks}
+          onTitleChange={handleTitleChange}
+          onSummaryChange={setSummary}
+          onBlocksChange={setEditedWritingBlocks}
+          settings={
+            <>
+              <div className="content-editor__two-column">
+                <label><span>Content type</span>
+                  <select name="type" value={contentType} required onChange={(event) => setContentType(event.target.value as ContentType)}>
+                    {contentTypes.map((type) => <option key={type} value={type}>{type.toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase())}</option>)}
+                  </select>
+                </label>
+                <label><span>Slug</span>
+                  <input name="slug" value={slug} required onChange={(event) => { setSlugWasEdited(true); setSlug(slugify(event.target.value)); }} />
+                </label>
+              </div>
+              <label><span>Public path</span><input name="publicPath" value={publicPath} onChange={(event) => setPublicPath(event.target.value)} placeholder="/writing/example" /></label>
+              <label className="content-editor__checkbox"><input type="checkbox" name="featured" checked={featured} onChange={(event) => setFeatured(event.target.checked)} /><span>Feature this entry</span></label>
+              <label><span>Eyebrow</span><input value={eyebrow} onChange={(event) => setEyebrow(event.target.value)} /></label>
+              <label><span>Topics (comma-separated)</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label>
+              <SpecializedContentFields type="WRITING" hideWritingCentralQuestion slug={slug} value={detailsByType.WRITING} onChange={(nextDetails) => setDetailsByType((current) => ({ ...current, WRITING: nextDetails }))} />
+            </>
+          }
+        />
+      ) : (
+        <>
       <section className="content-editor__panel">
         <PanelHeading number="01" eyebrow="Identity" title="Content metadata" />
 
@@ -351,7 +386,8 @@ export default function ContentEditorForm({
           <textarea
             name="summary"
             rows={4}
-            defaultValue={initialEntry?.summary ?? ""}
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
             placeholder="A concise description used in cards, search, metadata, and previews."
           />
         </label>
@@ -362,7 +398,8 @@ export default function ContentEditorForm({
 
             <input
               name="publicPath"
-              defaultValue={initialEntry?.publicPath ?? ""}
+              value={publicPath}
+              onChange={(event) => setPublicPath(event.target.value)}
               placeholder="/writing/example"
             />
           </label>
@@ -371,7 +408,8 @@ export default function ContentEditorForm({
             <input
               type="checkbox"
               name="featured"
-              defaultChecked={initialEntry?.featured ?? false}
+              checked={featured}
+              onChange={(event) => setFeatured(event.target.checked)}
             />
 
             <span>Feature this entry in prominent areas</span>
@@ -524,6 +562,9 @@ export default function ContentEditorForm({
         </div>
       </section>
 
+        </>
+      )}
+
       {state.status !== "idle" && (
         <div
           className={`content-action-message content-action-message--${state.status}`}
@@ -588,3 +629,5 @@ function PanelHeading({
     </div>
   );
 }
+
+
