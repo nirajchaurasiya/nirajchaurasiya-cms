@@ -526,6 +526,13 @@ export default function SpecializedContentFields({
           />
         </div>
 
+        <TextField
+          label="Book cover image (optional HTTPS URL)"
+          value={readString(value, "coverUrl")}
+          placeholder="https://…/cover.jpg"
+          onChange={(nextValue) => setField("coverUrl", nextValue)}
+        />
+
         <TextAreaField
           label="Central question"
           value={readString(value, "centralQuestion")}

@@ -206,6 +206,12 @@ export default function ContentEditorForm({
       ...section, points: section.points.split("\n").map(point => point.trim()).filter(Boolean),
     }))), [editedWritingBlocks, detailsByType.WRITING, description, sections]);
 
+  const [editedBookBlocks, setEditedBookBlocks] = useState<WritingBlock[] | null>(null);
+  const bookBlocks = useMemo(() => editedBookBlocks ?? readWritingBlocks(detailsByType.BOOK.bookBlocks) ??
+    legacyToWritingBlocks("", "", sections.map(section => ({
+      ...section, points: section.points.split("\n").map(point => point.trim()).filter(Boolean),
+    }))).map(block => block.role ? {...block, role: undefined} : block), [editedBookBlocks, detailsByType.BOOK, sections]);
+
   const selectedAction =
     mode === "create" ? createContentAction : updateContentAction;
 
@@ -225,18 +231,20 @@ export default function ContentEditorForm({
     // block edit opts into the ordered Writing document representation.
     const blockProjection = contentType === "WRITING" && editedWritingBlocks !== null
       ? writingBlocksToLegacy(editedWritingBlocks) : null;
+    const bookProjection = contentType === "BOOK" && editedBookBlocks !== null
+      ? writingBlocksToLegacy(editedBookBlocks) : null;
     return {
       hero: { eyebrow: eyebrow.trim(), description: blockProjection ? blockProjection.opening : description.trim() },
       details: blockProjection
         ? { ...detailsByType.WRITING, centralQuestion: blockProjection.centralQuestion, writingBlocks: editedWritingBlocks }
-        : detailsByType[contentType],
-      sections: blockProjection ? blockProjection.sections : sections.map(section => ({
+        : bookProjection ? { ...detailsByType.BOOK, bookBlocks: editedBookBlocks } : detailsByType[contentType],
+      sections: blockProjection ? blockProjection.sections : bookProjection ? bookProjection.sections : sections.map(section => ({
         id: section.id, heading: section.heading.trim(), body: section.body.trim(),
         points: section.points.split("\n").map(point => point.trim()).filter(Boolean),
       })),
       tags: tags.split(",").map(tag => tag.trim()).filter(Boolean),
     };
-  }, [contentType, description, detailsByType, eyebrow, sections, tags, editedWritingBlocks]);
+  }, [contentType, description, detailsByType, eyebrow, sections, tags, editedWritingBlocks, editedBookBlocks]);
 
   function handleTitleChange(value: string) {
     setTitle(value);
@@ -293,17 +301,24 @@ export default function ContentEditorForm({
         value={JSON.stringify(structuredData)}
       />
 
-      {contentType === "WRITING" ? (
+      {contentType === "WRITING" || contentType === "BOOK" ? (
         <WritingComposer
+          key={contentType}
+          mode={contentType === "BOOK" ? "book" : "essay"}
           title={title}
           summary={summary}
           eyebrow={eyebrow}
           tags={tags}
-          details={detailsByType.WRITING}
-          blocks={writingBlocks}
+          details={detailsByType[contentType]}
+          blocks={contentType === "BOOK" ? bookBlocks : writingBlocks}
           onTitleChange={handleTitleChange}
           onSummaryChange={setSummary}
-          onBlocksChange={setEditedWritingBlocks}
+          onBlocksChange={contentType === "BOOK" ? setEditedBookBlocks : setEditedWritingBlocks}
+          bookDescription={description}
+          bookFields={contentType === "BOOK" ? <>
+            <label><span>Book description / opening context</span><textarea value={description} onChange={event => setDescription(event.target.value)} rows={4} /></label>
+            <SpecializedContentFields type="BOOK" slug={slug} value={detailsByType.BOOK} onChange={nextDetails => setDetailsByType(current => ({...current, BOOK:nextDetails}))} />
+          </> : undefined}
           settings={
             <>
               <div className="content-editor__two-column">
@@ -316,11 +331,11 @@ export default function ContentEditorForm({
                   <input name="slug" value={slug} required onChange={(event) => { setSlugWasEdited(true); setSlug(slugify(event.target.value)); }} />
                 </label>
               </div>
-              <label><span>Public path</span><input name="publicPath" value={publicPath} onChange={(event) => setPublicPath(event.target.value)} placeholder="/writing/example" /></label>
+              <label><span>Public path</span><input name="publicPath" value={publicPath} onChange={(event) => setPublicPath(event.target.value)} placeholder={contentType === "BOOK" ? "/books/example" : "/writing/example"} /></label>
               <label className="content-editor__checkbox"><input type="checkbox" name="featured" checked={featured} onChange={(event) => setFeatured(event.target.checked)} /><span>Feature this entry</span></label>
               <label><span>Eyebrow</span><input value={eyebrow} onChange={(event) => setEyebrow(event.target.value)} /></label>
               <label><span>Topics (comma-separated)</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label>
-              <SpecializedContentFields type="WRITING" hideWritingCentralQuestion slug={slug} value={detailsByType.WRITING} onChange={(nextDetails) => setDetailsByType((current) => ({ ...current, WRITING: nextDetails }))} />
+              {contentType === "WRITING" && <SpecializedContentFields type="WRITING" hideWritingCentralQuestion slug={slug} value={detailsByType.WRITING} onChange={(nextDetails) => setDetailsByType((current) => ({ ...current, WRITING: nextDetails }))} />}
             </>
           }
         />
