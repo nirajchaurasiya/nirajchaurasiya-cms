@@ -49,3 +49,32 @@
 .original a { text-decoration:underline; color:var(--text-primary); }
 
 .composer .paper textarea.title { min-height:1.2em; resize:none; }
+
+
+.hint { font: 400 .78rem/1.5 Inter,system-ui,sans-serif; color:var(--text-secondary); margin:0 0 6px; }
+.block { position:relative; margin:0; padding:0; }
+.blockTools { display:flex; justify-content:flex-end; align-items:center; gap:6px; color:var(--text-tertiary); font-size:.68rem; opacity:.56; transition:opacity 120ms; }
+.blockTools>span { margin-right:auto; font-size:.67rem; letter-spacing:.02em; }
+.block:hover .blockTools,.block:focus-within .blockTools { opacity:1; }
+.blockTools button { background:transparent; border:1px solid transparent; color:var(--text-secondary); padding:3px 7px; border-radius:5px; font-size:.68rem; }
+.blockTools button:hover { border-color:var(--border); }
+.blockTools button:disabled { opacity:.35; cursor:not-allowed; }
+.composer .paper .blockParagraph { font:400 1.24rem/1.8 Georgia,serif; min-height:1.8em; white-space:pre-wrap; }
+.composer .paper .blockQuote { font:italic 1.5rem/1.6 Georgia,serif; border-left:3px solid var(--border-strong); padding-left:20px; min-height:3em; }
+.composer .paper .blockList { font:400 1.18rem/1.7 Georgia,serif; padding-left:18px; border-left:2px solid var(--border); min-height:3em; }
+.insertRow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:34px; margin:2px 0 10px; }
+.plus { color:var(--text-secondary); border:1px solid var(--border); padding:0; width:28px; height:28px; border-radius:50%; background:var(--surface); line-height:1; font-size:16px; }
+.plus:hover,.plus[aria-expanded="true"] { color:var(--text-primary);border-color:var(--border-strong); }
+.insertMenu { display:flex; gap:4px; flex-wrap:wrap; }
+.insertMenu button { border:1px solid var(--border); background:var(--surface); color:var(--text-primary); padding:6px 9px; border-radius:6px; font-size:.72rem; }
+.insertMenu button span { margin-right:5px; color:var(--text-secondary); }
+.insertMenu button:hover { background:var(--background); }
+.mediaBlock { padding:14px; border:1px solid var(--border); border-radius:8px; display:grid; gap:10px; }
+.composer .paper .mediaBlock input { border:1px solid var(--border); padding:6px 9px; border-radius:6px; font:400 1rem/1.5 Inter,system-ui,sans-serif; }
+.warning { color:var(--danger); }
+.preview :global(.writing-blocks-view) { display:block; }
+.preview :global(.writing-blocks-view) h2 { margin:36px 0 15px; }
+.preview :global(.writing-blocks-view) figure { margin:30px 0; }
+.preview :global(.writing-blocks-view) img { width:auto; max-width:100%; height:auto; display:block; margin:auto; }
+.preview :global(.writing-blocks-view) figcaption { font:400 .85rem/1.6 Inter,system-ui,sans-serif; text-align:center; color:var(--text-secondary); padding:8px; }
+.preview :global(.writing-block-link) a { text-decoration:underline; }

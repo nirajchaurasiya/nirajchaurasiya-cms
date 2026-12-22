@@ -18,6 +18,7 @@ import {
 } from "@/app/(dashboard)/dashboard/content/actions";
 
 import WritingComposer from "@/components/dashboard/WritingComposer";
+import { legacyToWritingBlocks, readWritingBlocks, writingBlocksToLegacy, type WritingBlock } from "@/components/dashboard/writingBlocks";
 import SpecializedContentFields from "@/components/dashboard/SpecializedContentFields";
 
 import {
@@ -199,6 +200,12 @@ export default function ContentEditorForm({
     createDetailsMap(initialEntry?.type ?? "WRITING", initialDocument.details),
   );
 
+  const [editedWritingBlocks, setEditedWritingBlocks] = useState<WritingBlock[] | null>(null);
+  const writingBlocks = useMemo(() => editedWritingBlocks ?? readWritingBlocks(detailsByType.WRITING.writingBlocks) ??
+    legacyToWritingBlocks(description, typeof detailsByType.WRITING.centralQuestion === "string" ? detailsByType.WRITING.centralQuestion : "", sections.map(section => ({
+      ...section, points: section.points.split("\n").map(point => point.trim()).filter(Boolean),
+    }))), [editedWritingBlocks, detailsByType.WRITING, description, sections]);
+
   const selectedAction =
     mode === "create" ? createContentAction : updateContentAction;
 
@@ -213,33 +220,23 @@ export default function ContentEditorForm({
     }
   }, [mode, router, state]);
 
-  const structuredData = useMemo(
-    () => ({
-      hero: {
-        eyebrow: eyebrow.trim(),
-        description: description.trim(),
-      },
-
-      details: detailsByType[contentType],
-
-      sections: sections.map((section) => ({
-        id: section.id,
-        heading: section.heading.trim(),
-        body: section.body.trim(),
-
-        points: section.points
-          .split("\n")
-          .map((point) => point.trim())
-          .filter(Boolean),
+  const structuredData = useMemo(() => {
+    // An unedited legacy essay saves exactly as before. Only an explicit
+    // block edit opts into the ordered Writing document representation.
+    const blockProjection = contentType === "WRITING" && editedWritingBlocks !== null
+      ? writingBlocksToLegacy(editedWritingBlocks) : null;
+    return {
+      hero: { eyebrow: eyebrow.trim(), description: blockProjection ? blockProjection.opening : description.trim() },
+      details: blockProjection
+        ? { ...detailsByType.WRITING, centralQuestion: blockProjection.centralQuestion, writingBlocks: editedWritingBlocks }
+        : detailsByType[contentType],
+      sections: blockProjection ? blockProjection.sections : sections.map(section => ({
+        id: section.id, heading: section.heading.trim(), body: section.body.trim(),
+        points: section.points.split("\n").map(point => point.trim()).filter(Boolean),
       })),
-
-      tags: tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    }),
-    [contentType, description, detailsByType, eyebrow, sections, tags],
-  );
+      tags: tags.split(",").map(tag => tag.trim()).filter(Boolean),
+    };
+  }, [contentType, description, detailsByType, eyebrow, sections, tags, editedWritingBlocks]);
 
   function handleTitleChange(value: string) {
     setTitle(value);
@@ -301,25 +298,12 @@ export default function ContentEditorForm({
           title={title}
           summary={summary}
           eyebrow={eyebrow}
-          description={description}
           tags={tags}
           details={detailsByType.WRITING}
-          sections={sections}
+          blocks={writingBlocks}
           onTitleChange={handleTitleChange}
           onSummaryChange={setSummary}
-          onDescriptionChange={setDescription}
-          onCentralQuestionChange={(value) => setDetailsByType((current) => ({ ...current, WRITING: { ...current.WRITING, centralQuestion: value } }))}
-          onSectionChange={updateSection}
-          onAddSection={() => setSections((current) => [...current, createSection()])}
-          onRemoveSection={removeSection}
-          onMoveSection={(id, direction) => setSections((current) => {
-            const index = current.findIndex((section) => section.id === id);
-            const target = index + direction;
-            if (index < 0 || target < 0 || target >= current.length) return current;
-            const next = [...current];
-            [next[index], next[target]] = [next[target], next[index]];
-            return next;
-          })}
+          onBlocksChange={setEditedWritingBlocks}
           settings={
             <>
               <div className="content-editor__two-column">
@@ -645,4 +629,5 @@ function PanelHeading({
     </div>
   );
 }
+
 

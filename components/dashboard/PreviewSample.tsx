@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import WritingComposer from "./WritingComposer";
+import { legacyToWritingBlocks } from "./writingBlocks";
 import SpecializedContentFields from "./SpecializedContentFields";
 
 const initialSections = [
@@ -76,10 +77,11 @@ const initialSections = [
 export default function PreviewSample() {
   const [title,setTitle]=useState("When Does Simulation Become Regret?");
   const [summary,setSummary]=useState("An initial exploration of why humans may experience regret after simulating a better alternative, while an artificial system may perform a similar counterfactual update without an established subjective feeling.");
-  const [description,setDescription]=useState("Two intelligent systems can simulate an alternative outcome, compare it with reality, and update their models. Why might one experience regret while the other merely computes an update?");
-  const [sections,setSections]=useState(initialSections);
+  const description="Two intelligent systems can simulate an alternative outcome, compare it with reality, and update their models. Why might one experience regret while the other merely computes an update?";
+
   const [eyebrow,setEyebrow]=useState("Cognition · Counterfactual Simulation · Consciousness");
   const [details,setDetails]=useState<Record<string,unknown>>({"category": "Essay", "readingTime": "3 min read", "centralQuestion": "Why does simulating what could have happened produce the feeling of regret in a human system, while a similar counterfactual update in an artificial system appears to stop at computation?", "externalUrl": "https://medium.com/@nirajtechx/when-does-simulation-become-regret-495cc6ac13d9", "originalPublishedAt": "2026-07-22"});
+  const [blocks,setBlocks]=useState(()=>legacyToWritingBlocks(description,typeof details.centralQuestion==="string"?details.centralQuestion:"",initialSections.map(s=>({...s,points:s.points.split("\n").filter(Boolean)}))));
   const [slug,setSlug]=useState("when-does-simulation-become-regret");
   const [slugEdited,setSlugEdited]=useState(false);
   const [publicPath,setPublicPath]=useState("");
@@ -97,13 +99,8 @@ export default function PreviewSample() {
     <main className="dashboard-main">
       <header className="dashboard-header"><div><p className="dashboard-eyebrow">Preview · Writing only</p><h1>Writing editor</h1><p>Interactive sample of your published essay. Changes exist only in this tab; there is no database access or publishing.</p></div></header>
       <div className="content-editor">
-        <WritingComposer title={title} summary={summary} description={description} eyebrow={eyebrow} tags={tags} sections={sections}
-          details={details} onTitleChange={updateTitle} onSummaryChange={setSummary} onDescriptionChange={setDescription}
-          onCentralQuestionChange={value=>setDetails(current=>({...current,centralQuestion:value}))}
-          onSectionChange={(id,field,value)=>setSections(current=>current.map(s=>s.id===id?{...s,[field]:value}:s))}
-          onAddSection={()=>setSections(current=>[...current,{id:crypto.randomUUID(),heading:"",body:"",points:""}])}
-          onRemoveSection={id=>setSections(current=>current.length>1?current.filter(s=>s.id!==id):current)}
-          onMoveSection={(id,direction)=>setSections(current=>{const i=current.findIndex(s=>s.id===id),j=i+direction;if(i<0||j<0||j>=current.length)return current;const next=[...current];[next[i],next[j]]=[next[j],next[i]];return next;})}
+        <WritingComposer title={title} summary={summary} eyebrow={eyebrow} tags={tags} blocks={blocks}
+          details={details} onTitleChange={updateTitle} onSummaryChange={setSummary} onBlocksChange={setBlocks}
           settings={<>
             <div className="content-editor__two-column">
               <label><span>Content type</span><input readOnly value="Writing" /></label>
@@ -121,5 +118,6 @@ export default function PreviewSample() {
     </main>
   </div>;
 }
+
 
 
