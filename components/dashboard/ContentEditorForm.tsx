@@ -308,6 +308,7 @@ export default function ContentEditorForm({
           onTitleChange={handleTitleChange}
           onSummaryChange={setSummary}
           onDescriptionChange={setDescription}
+          onCentralQuestionChange={(value) => setDetailsByType((current) => ({ ...current, WRITING: { ...current.WRITING, centralQuestion: value } }))}
           onSectionChange={updateSection}
           onAddSection={() => setSections((current) => [...current, createSection()])}
           onRemoveSection={removeSection}
@@ -335,7 +336,7 @@ export default function ContentEditorForm({
               <label className="content-editor__checkbox"><input type="checkbox" name="featured" checked={featured} onChange={(event) => setFeatured(event.target.checked)} /><span>Feature this entry</span></label>
               <label><span>Eyebrow</span><input value={eyebrow} onChange={(event) => setEyebrow(event.target.value)} /></label>
               <label><span>Topics (comma-separated)</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label>
-              <SpecializedContentFields type="WRITING" slug={slug} value={detailsByType.WRITING} onChange={(nextDetails) => setDetailsByType((current) => ({ ...current, WRITING: nextDetails }))} />
+              <SpecializedContentFields type="WRITING" hideWritingCentralQuestion slug={slug} value={detailsByType.WRITING} onChange={(nextDetails) => setDetailsByType((current) => ({ ...current, WRITING: nextDetails }))} />
             </>
           }
         />
@@ -644,3 +645,4 @@ function PanelHeading({
     </div>
   );
 }
+

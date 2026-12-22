@@ -85,6 +85,7 @@ function readBookReflections(value: Details): BookReflection[] {
     .filter((reflection): reflection is BookReflection => reflection !== null);
 }
 type SpecializedContentFieldsProps = {
+  hideWritingCentralQuestion?: boolean;
   type: ContentType;
   slug: string;
   value: Record<string, unknown>;
@@ -240,6 +241,7 @@ function HomepageSpecializedFields({
   );
 }
 export default function SpecializedContentFields({
+  hideWritingCentralQuestion = false,
   type,
   slug,
   value,
@@ -456,12 +458,14 @@ export default function SpecializedContentFields({
           />
         </div>
 
+        {!hideWritingCentralQuestion && (
         <TextAreaField
           label="Central question"
           value={readString(value, "centralQuestion")}
           placeholder="What question organizes this piece?"
           onChange={(nextValue) => setField("centralQuestion", nextValue)}
         />
+        )}
 
         <div className="content-editor__two-column">
           <TextField
@@ -1081,3 +1085,4 @@ function SelectField({
     </label>
   );
 }
+
